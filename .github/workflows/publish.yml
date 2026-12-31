@@ -7,6 +7,7 @@ on:
 concurrency:
   group: publish
   cancel-in-progress: false
+  queue: max
 
 jobs:
   publish:
@@ -15,22 +16,38 @@ jobs:
       contents: write
       id-token: write
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-node@v6
       with:
         node-version: 24.x
-        cache: 'npm'
         registry-url: 'https://registry.npmjs.org'
+        package-manager-cache: false
+    - name: Use npm 12
+      run: npm install --global npm@12 --ignore-scripts
     - run: npm ci
     - run: npm test
-    - name: Bump patch version
+    - name: Set next patch version
+      id: version
       run: |
-        git config user.name "github-actions[bot]"
-        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-        npm version patch -m "Release %s"
+        package_name=$(node -p "require('./package.json').name")
+        published_version=$(npm view "$package_name" version)
+        published_head=$(npm view "$package_name@$published_version" gitHead)
+        if [ -n "$published_head" ] &&
+           git cat-file -e "$published_head^{commit}" 2>/dev/null &&
+           git merge-base --is-ancestor HEAD "$published_head"; then
+          echo "::error::This commit is already published or older than the latest published commit."
+          exit 1
+        fi
+        npm version "$published_version" --no-git-tag-version --allow-same-version
+        npm version patch --no-git-tag-version
+        echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
     - name: Publish to npm
       run: npm publish --provenance --access public
+    - name: Tag published commit
       env:
-        NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-    - name: Push version commit and tag
-      run: git push --follow-tags origin HEAD:master
+        RELEASE_TAG: ${{ steps.version.outputs.tag }}
+      run: |
+        git tag "$RELEASE_TAG"
+        git push origin "refs/tags/$RELEASE_TAG"
