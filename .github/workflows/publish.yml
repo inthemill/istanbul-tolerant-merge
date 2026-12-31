@@ -1,0 +1,86 @@
+name: Publish
+
+on:
+  push:
+    branches: [ "master" ]
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        node-version: [20.x, 22.x, 24.x]
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@v6
+      with:
+        node-version: ${{ matrix.node-version }}
+        package-manager-cache: false
+    - run: npm ci
+    - run: npm test
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24.x
+        registry-url: 'https://registry.npmjs.org'
+        package-manager-cache: false
+    - name: Use npm 12
+      run: npm install --global npm@12 --ignore-scripts
+    - name: Set next patch version
+      id: version
+      run: |
+        package_name=$(node -p "require('./package.json').name")
+        published_version=$(npm view "$package_name" version)
+        published_versions=$(npm view "$package_name" versions --json)
+        published_head=$(npm view "$package_name@$published_version" gitHead)
+        if [ -n "$published_head" ]; then
+          if ! git cat-file -e "$published_head^{commit}" 2>/dev/null; then
+            git fetch --no-tags origin "$published_head"
+          fi
+          if [ "$(git rev-parse HEAD)" = "$published_head" ] ||
+             ! git merge-base --is-ancestor "$published_head" HEAD; then
+            echo "::error::This commit is already published or does not descend from the latest published commit."
+            exit 1
+          fi
+        fi
+        npm version "$published_version" --no-git-tag-version --allow-same-version
+        npm version patch --no-git-tag-version
+        while true; do
+          version_is_published=$(node -e '
+            const versions = JSON.parse(process.argv[1]);
+            if (!Array.isArray(versions) && typeof versions !== "string") {
+              throw new Error("Invalid published versions");
+            }
+            console.log((Array.isArray(versions) ? versions : [versions]).includes(process.argv[2]));
+          ' "$published_versions" "$(node -p "require('./package.json').version")")
+          [ "$version_is_published" = true ] || break
+          npm version patch --no-git-tag-version
+        done
+        echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+    - name: Publish to npm
+      run: npm publish --provenance --access public
+    - name: Tag published commit
+      env:
+        RELEASE_TAG: ${{ steps.version.outputs.tag }}
+      run: |
+        git tag "$RELEASE_TAG"
+        git push origin "refs/tags/$RELEASE_TAG"
