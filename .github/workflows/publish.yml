@@ -50,6 +50,7 @@ jobs:
       run: |
         package_name=$(node -p "require('./package.json').name")
         published_version=$(npm view "$package_name" version)
+        published_versions=$(npm view "$package_name" versions --json)
         published_head=$(npm view "$package_name@$published_version" gitHead)
         if [ -n "$published_head" ]; then
           if ! git cat-file -e "$published_head^{commit}" 2>/dev/null; then
@@ -63,6 +64,17 @@ jobs:
         fi
         npm version "$published_version" --no-git-tag-version --allow-same-version
         npm version patch --no-git-tag-version
+        while true; do
+          version_is_published=$(node -e '
+            const versions = JSON.parse(process.argv[1]);
+            if (!Array.isArray(versions) && typeof versions !== "string") {
+              throw new Error("Invalid published versions");
+            }
+            console.log((Array.isArray(versions) ? versions : [versions]).includes(process.argv[2]));
+          ' "$published_versions" "$(node -p "require('./package.json').version")")
+          [ "$version_is_published" = true ] || break
+          npm version patch --no-git-tag-version
+        done
         echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
     - name: Publish to npm
       run: npm publish --provenance --access public
