@@ -1,8 +1,8 @@
 const _ = require('lodash');
 const path = require('path');
 const merge = require('../index.js').merge;
-const temp = require('temp');
 const fs = require('fs');
+const os = require('os');
 const normalize = require('normalize-path');
 
 const allKarma = _(require('./resources/karma.json')).mapKeys((v, k) => k.replace('${pwd}', process.cwd())).mapValues((v, k) => ({
@@ -89,18 +89,19 @@ describe('istanbul-prepare-merge', () => {
 
 
     test('can safe file', () => {
-        const path = temp.path();
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'itm-'));
+        const outFile = path.join(dir, 'merged.json');
         try {
             merge([__dirname + '/resources/*.normalized.*', __dirname + '/resources/mocha.*'], {
-                out: path
+                out: outFile
             });
 
-            const result = JSON.parse(fs.readFileSync(path, {
+            const result = JSON.parse(fs.readFileSync(outFile, {
                 encoding: 'utf-8'
             }));
             expect(getProblemCoverage(result).f[1]).toEqual(2);
         } finally {
-            fs.unlinkSync(path);
+            fs.rmSync(dir, { recursive: true, force: true });
         }
     });
 

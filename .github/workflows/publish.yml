@@ -21,12 +21,13 @@ jobs:
     - uses: actions/checkout@v6
       with:
         persist-credentials: false
+    - uses: pnpm/action-setup@v4
     - uses: actions/setup-node@v6
       with:
         node-version: ${{ matrix.node-version }}
-        package-manager-cache: false
-    - run: npm ci
-    - run: npm test
+        cache: 'pnpm'
+    - run: pnpm install --frozen-lockfile
+    - run: pnpm test
 
   publish:
     needs: test
@@ -38,20 +39,18 @@ jobs:
     - uses: actions/checkout@v6
       with:
         fetch-depth: 0
+    - uses: pnpm/action-setup@v4
     - uses: actions/setup-node@v6
       with:
         node-version: 24.x
         registry-url: 'https://registry.npmjs.org'
-        package-manager-cache: false
-    - name: Use npm 12
-      run: npm install --global npm@12 --ignore-scripts
     - name: Set next patch version
       id: version
       run: |
         package_name=$(node -p "require('./package.json').name")
-        published_version=$(npm view "$package_name" version)
-        published_versions=$(npm view "$package_name" versions --json)
-        published_head=$(npm view "$package_name@$published_version" gitHead)
+        published_version=$(pnpm view "$package_name" version)
+        published_versions=$(pnpm view "$package_name" versions --json)
+        published_head=$(pnpm view "$package_name@$published_version" gitHead)
         if [ -n "$published_head" ]; then
           if ! git cat-file -e "$published_head^{commit}" 2>/dev/null; then
             git fetch --no-tags origin "$published_head"
@@ -62,8 +61,8 @@ jobs:
             exit 1
           fi
         fi
-        npm version "$published_version" --no-git-tag-version --allow-same-version
-        npm version patch --no-git-tag-version
+        pnpm version "$published_version" --no-git-tag-version --allow-same-version
+        pnpm version patch --no-git-tag-version
         while true; do
           version_is_published=$(node -e '
             const versions = JSON.parse(process.argv[1]);
@@ -73,11 +72,11 @@ jobs:
             console.log((Array.isArray(versions) ? versions : [versions]).includes(process.argv[2]));
           ' "$published_versions" "$(node -p "require('./package.json').version")")
           [ "$version_is_published" = true ] || break
-          npm version patch --no-git-tag-version
+          pnpm version patch --no-git-tag-version
         done
         echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
     - name: Publish to npm
-      run: npm publish --provenance --access public
+      run: pnpm publish --provenance --access public --no-git-checks
     - name: Tag published commit
       env:
         RELEASE_TAG: ${{ steps.version.outputs.tag }}

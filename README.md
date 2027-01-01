@@ -15,10 +15,10 @@ With [npm](https://www.npmjs.com/) do
 
 ## Publishing
 
-The `publish.yml` GitHub Actions workflow uses npm 12 and publishes a patch
+The `publish.yml` GitHub Actions workflow uses pnpm 12 and publishes a patch
 release when a commit is pushed to `master`. It tests the package and increments
 the latest version published to npm. The version is changed only in the workflow:
-`package.json` and `package-lock.json` on `master` use the development placeholder
+`package.json` and `pnpm-lock.yaml` on `master` use the development placeholder
 `0.0.0-snapshot`. After publishing, the workflow tags the source commit with the
 published version (for example, `v1.2.7`). It needs permission to push tags, but
 does not push a commit to `master`.
