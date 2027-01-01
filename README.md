@@ -13,36 +13,6 @@ With [npm](https://www.npmjs.com/) do
 
     npm install istanbul-tolerant-merge --save-dev
 
-## Publishing
-
-The `publish.yml` GitHub Actions workflow uses pnpm 12 and publishes a patch
-release when a commit is pushed to `master`. It tests the package and increments
-the latest version published to npm. The version is changed only in the workflow:
-`package.json` and `pnpm-lock.yaml` on `master` use the development placeholder
-`0.0.0-snapshot`. After publishing, the workflow tags the source commit with the
-published version (for example, `v1.2.7`). It needs permission to push tags, but
-does not push a commit to `master`.
-
-Configure a trusted publisher in the package's npm settings for GitHub Actions:
-
-- Organization or user: `inthemill`
-- Repository: `istanbul-tolerant-merge`
-- Workflow filename: `publish.yml`
-- Environment: leave empty
-- Allowed actions: enable direct publishing (`npm publish`)
-
-No npm publishing token is needed. A new trusted publisher must complete its
-first successful publish within two days. See the [npm trusted publishing
-documentation](https://docs.npmjs.com/trusted-publishers).
-
-Publishes are serialized, with at most 100 runs waiting. If a run fails, check
-the Actions log and npm registry before rerunning it. A rerun calculates its
-version from the latest published version. When the latest npm package records
-its Git commit, the workflow rejects a commit that is already published or
-older, to avoid replacing newer code with an older release.
-If npm publishing succeeds but pushing the tag fails, create and push the
-missing version tag manually on the source commit shown in the Actions run.
-
 ## Usage
 
 ```bash
