@@ -61,8 +61,8 @@ jobs:
             exit 1
           fi
         fi
-        pnpm version "$published_version" --no-git-tag-version --allow-same-version
-        pnpm version patch --no-git-tag-version
+        pnpm version "$published_version" --no-git-tag-version --allow-same-version --no-git-checks
+        pnpm version patch --no-git-tag-version --no-git-checks
         while true; do
           version_is_published=$(node -e '
             const versions = JSON.parse(process.argv[1]);
@@ -72,7 +72,7 @@ jobs:
             console.log((Array.isArray(versions) ? versions : [versions]).includes(process.argv[2]));
           ' "$published_versions" "$(node -p "require('./package.json').version")")
           [ "$version_is_published" = true ] || break
-          pnpm version patch --no-git-tag-version
+          pnpm version patch --no-git-tag-version --no-git-checks
         done
         echo "tag=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
     - name: Publish to npm
