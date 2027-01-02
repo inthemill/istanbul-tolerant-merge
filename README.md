@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/inthemill/istanbul-tolerant-merge.svg?branch=master)](https://travis-ci.org/inthemill/istanbul-tolerant-merge)
+[![Publish](https://github.com/inthemill/istanbul-tolerant-merge/actions/workflows/publish.yml/badge.svg)](https://github.com/inthemill/istanbul-tolerant-merge/actions/workflows/publish.yml)
 
 # istanbul-tolerant-merge
 Merges several istanbul coverage report JSON files into one. Additional to the built in merging capability of `istanbul report` istanbul-tolerant-merge has the following features:
